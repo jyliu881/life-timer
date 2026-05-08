@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>你還剩多少清醒的時間？— 人生時間計算機</title>
+<meta name="description" content="輸入你的出生日期，計算你一生中清醒的時間有多少天、小時與分鐘。珍惜每一刻清醒時光。">
+<meta property="og:title" content="你還剩多少清醒的時間？">
+<meta property="og:description" content="人生時間計算機 — 扣除睡眠後，你真正清醒的時間比你想像的少很多。">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@300;400;600&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --ink: #1a1410;
+  --ink-mid: #5c4f42;
+  --ink-light: #a8988a;
+  --paper: #f5f0e8;
+  --paper-warm: #ede5d4;
+  --paper-dark: #d6cbb8;
+  --accent: #c0392b;
+  --accent-warm: #e67e22;
+  --line: rgba(26,20,16,0.12);
+  --serif: 'Noto Serif TC', serif;
+  --mono: 'DM Mono', monospace;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--serif);
+  min-height: 100vh;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* Texture overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(0deg, transparent, transparent 28px, rgba(26,20,16,0.03) 28px, rgba(26,20,16,0.03) 29px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.container {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 3rem 2rem 6rem;
+  position: relative;
+  z-index: 1;
+}
+
+/* Header */
+.header {
+  text-align: center;
+  margin-bottom: 3.5rem;
+  animation: fadeDown 0.8s ease both;
+}
+
+.header-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: var(--ink-light);
+  text-transform: uppercase;
+  margin-bottom: 1.2rem;
+}
+
+.header h1 {
+  font-size: clamp(2rem, 6vw, 3rem);
+  font-weight: 300;
+  line-height: 1.2;
+  color: var(--ink);
+  margin-bottom: 1rem;
+}
+
+.header h1 em {
+  font-style: normal;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.header p {
+  font-size: 15px;
+  color: var(--ink-mid);
+  line-height: 1.8;
+  font-weight: 300;
+}
+
+/* Divider */
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 2.5rem 0;
+}
+.divider::before, .divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.divider span {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  color: var(--ink-light);
+}
+
+/* Form */
+.form-card {
+  background: var(--paper-warm);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  padding: 2rem;
+  animation: fadeUp 0.8s 0.2s ease both;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 1.5rem;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-group label {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--ink-mid);
+  text-transform: uppercase;
+}
+
+.form-group input, .form-group select {
+  background: var(--paper);
+  border: 1px solid var(--paper-dark);
+  border-radius: 1px;
+  padding: 10px 12px;
+  font-family: var(--mono);
+  font-size: 16px;
+  color: var(--ink);
+  outline: none;
+  transition: border-color 0.2s;
+  width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.form-group input:focus, .form-group select:focus {
+  border-color: var(--accent);
+}
+
+.form-group input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+.form-row-single {
+  margin-bottom: 1.5rem;
+}
+
+.form-row-single label {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--ink-mid);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.age-slider-wrap {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.age-slider-wrap input[type="range"] {
+  flex: 1;
+  -webkit-appearance: none;
+  height: 2px;
+  background: var(--paper-dark);
+  outline: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.age-slider-wrap input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+}
+
+.age-display {
+  font-family: var(--mono);
+  font-size: 22px;
+  font-weight: 400;
+  color: var(--accent);
+  min-width: 52px;
+  text-align: right;
+}
+
+.age-display span {
+  font-size: 12px;
+  color: var(--ink-light);
+}
+
+.calc-btn {
+  width: 100%;
+  padding: 14px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  border: none;
+  border-radius: 1px;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+}
+
+.calc-btn:hover { background: var(--accent); }
+.calc-btn:active { transform: scale(0.99); }
+
+/* Results */
+#results {
+  margin-top: 3rem;
+  display: none;
+  animation: fadeUp 0.6s ease both;
+}
+
+.results-header {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.results-header .big-num {
+  font-family: var(--mono);
+  font-size: clamp(3rem, 12vw, 5.5rem);
+  font-weight: 300;
+  color: var(--ink);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.results-header .big-label {
+  font-size: 13px;
+  color: var(--ink-mid);
+  margin-top: 6px;
+  font-weight: 300;
+}
+
+.results-header .big-accent {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Stats grid */
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  margin-bottom: 2rem;
+}
+
+.stat-cell {
+  background: var(--paper-warm);
+  padding: 1.25rem;
+}
+
+.stat-cell .s-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--ink-light);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.stat-cell .s-val {
+  font-family: var(--mono);
+  font-size: 22px;
+  font-weight: 400;
+  color: var(--ink);
+  line-height: 1;
+}
+
+.stat-cell .s-unit {
+  font-size: 12px;
+  color: var(--ink-mid);
+  margin-top: 4px;
+}
+
+.stat-cell.highlight {
+  background: var(--ink);
+}
+.stat-cell.highlight .s-label { color: rgba(245,240,232,0.5); }
+.stat-cell.highlight .s-val { color: var(--paper); }
+.stat-cell.highlight .s-unit { color: rgba(245,240,232,0.6); }
+
+/* Progress bars */
+.progress-section {
+  margin-bottom: 2rem;
+}
+
+.prog-item {
+  margin-bottom: 1.5rem;
+}
+
+.prog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+
+.prog-head .p-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--ink-mid);
+  text-transform: uppercase;
+}
+
+.prog-head .p-val {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink-light);
+}
+
+.prog-track {
+  height: 4px;
+  background: var(--paper-dark);
+  border-radius: 0;
+  overflow: hidden;
+}
+
+.prog-fill {
+  height: 100%;
+  transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Summary box */
+.summary-box {
+  border-left: 3px solid var(--accent);
+  padding: 1.25rem 1.5rem;
+  background: var(--paper-warm);
+  margin-bottom: 2rem;
+}
+
+.summary-box h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 1rem;
+  letter-spacing: 0.02em;
+}
+
+.summary-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.summary-line:last-child { border-bottom: none; }
+
+.summary-line .s-key { color: var(--ink-mid); font-weight: 300; }
+.summary-line .s-num {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--ink);
+  font-weight: 400;
+}
+
+/* Quote */
+.quote-block {
+  text-align: center;
+  padding: 2rem 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 2rem;
+}
+
+.quote-block p {
+  font-size: 16px;
+  font-weight: 300;
+  color: var(--ink-mid);
+  line-height: 1.9;
+  font-style: italic;
+}
+
+.quote-block cite {
+  display: block;
+  font-style: normal;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-light);
+  margin-top: 10px;
+  letter-spacing: 0.1em;
+}
+
+/* Share button */
+.share-btn {
+  width: 100%;
+  padding: 14px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 14px;
+  font-weight: 400;
+  border: 1px solid var(--ink);
+  border-radius: 1px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  letter-spacing: 0.04em;
+}
+
+.share-btn:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.share-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Share overlay */
+.share-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(26,20,16,0.7);
+  z-index: 100;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.share-overlay.active { display: flex; }
+
+.share-overlay img {
+  max-width: 90vw;
+  max-height: 70vh;
+  border: 4px solid var(--paper);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+}
+
+.share-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.share-dl-btn, .share-close-btn {
+  padding: 10px 24px;
+  font-family: var(--serif);
+  font-size: 14px;
+  border-radius: 1px;
+  cursor: pointer;
+  border: 1px solid var(--paper);
+  transition: all 0.2s;
+}
+
+.share-dl-btn {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.share-dl-btn:hover { background: var(--accent); color: var(--paper); border-color: var(--accent); }
+
+.share-close-btn {
+  background: transparent;
+  color: var(--paper);
+}
+.share-close-btn:hover { background: rgba(245,240,232,0.1); }
+
+/* Footer note */
+.footer-note {
+  text-align: center;
+  margin-top: 4rem;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-light);
+  letter-spacing: 0.08em;
+}
+
+/* Animations */
+@keyframes fadeDown {
+  from { opacity: 0; transform: translateY(-16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Responsive */
+@media (max-width: 520px) {
+  .container { padding: 2rem 1.2rem 4rem; }
+  .form-row { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .stats-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="container" id="page-content">
+
+  <header class="header">
+    <p class="header-label">人生時間計算機</p>
+    <h1>你還剩多少<em>清醒</em>的時間？</h1>
+    <p>扣除一生中的睡眠時間，你真正清醒著的日子，<br>比你想像的要少得多。</p>
+  </header>
+
+  <div class="divider"><span>輸入你的資料</span></div>
+
+  <div class="form-card">
+    <div class="form-row">
+      <div class="form-group">
+        <label>出生年</label>
+        <input type="number" id="year" placeholder="1997" min="1900" max="2025" value="">
+      </div>
+      <div class="form-group">
+        <label>月</label>
+        <select id="month">
+          <option value="1">1 月</option>
+          <option value="2">2 月</option>
+          <option value="3">3 月</option>
+          <option value="4">4 月</option>
+          <option value="5">5 月</option>
+          <option value="6">6 月</option>
+          <option value="7">7 月</option>
+          <option value="8">8 月</option>
+          <option value="9">9 月</option>
+          <option value="10">10 月</option>
+          <option value="11">11 月</option>
+          <option value="12">12 月</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>日</label>
+        <input type="number" id="day" placeholder="1" min="1" max="31" value="">
+      </div>
+    </div>
+
+    <div class="form-row-single">
+      <label>預計壽命（歲）</label>
+      <div class="age-slider-wrap">
+        <input type="range" id="maxAge" min="50" max="120" value="77" step="1">
+        <div class="age-display"><span id="maxAgeDisplay">77</span> <span>歲</span></div>
+      </div>
+    </div>
+
+    <div class="form-row-single">
+      <label>每日睡眠時數（小時）</label>
+      <div class="age-slider-wrap">
+        <input type="range" id="sleepHrs" min="4" max="12" value="8" step="0.5">
+        <div class="age-display"><span id="sleepDisplay">8</span> <span>h</span></div>
+      </div>
+    </div>
+
+    <button class="calc-btn" onclick="calculate()">計算我的清醒時間</button>
+  </div>
+
+  <!-- Results -->
+  <section id="results">
+    <div class="divider"><span>計算結果</span></div>
+
+    <div class="results-header">
+      <div class="big-num" id="r-awake-days">—</div>
+      <div class="big-label">剩餘 <span class="big-accent">清醒等效天數</span>（扣除睡眠後）</div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-cell highlight">
+        <div class="s-label">剩餘清醒天數</div>
+        <div class="s-val" id="r2-awake">—</div>
+        <div class="s-unit">天（等效 24 小時）</div>
+      </div>
+      <div class="stat-cell">
+        <div class="s-label">剩餘總天數（含睡眠）</div>
+        <div class="s-val" id="r2-total">—</div>
+        <div class="s-unit">天</div>
+      </div>
+      <div class="stat-cell">
+        <div class="s-label">清醒小時數</div>
+        <div class="s-val" id="r2-hrs">—</div>
+        <div class="s-unit">小時</div>
+      </div>
+      <div class="stat-cell">
+        <div class="s-label">睡眠佔去</div>
+        <div class="s-val" id="r2-sleep">—</div>
+        <div class="s-unit">天</div>
+      </div>
+    </div>
+
+    <div class="progress-section">
+      <div class="prog-item">
+        <div class="prog-head">
+          <span class="p-label">清醒時間佔比</span>
+          <span class="p-val" id="p-wake-pct">—</span>
+        </div>
+        <div class="prog-track">
+          <div class="prog-fill" id="p-wake-bar" style="background: #1a1410; width: 0%"></div>
+        </div>
+      </div>
+      <div class="prog-item">
+        <div class="prog-head">
+          <span class="p-label">人生已走過</span>
+          <span class="p-val" id="p-life-pct">—</span>
+        </div>
+        <div class="prog-track">
+          <div class="prog-fill" id="p-life-bar" style="background: #c0392b; width: 0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="summary-box">
+      <h3>📋 結果摘要</h3>
+      <div class="summary-line">
+        <span class="s-key">目前年齡</span>
+        <span class="s-num" id="s-age">—</span>
+      </div>
+      <div class="summary-line">
+        <span class="s-key">預計壽命</span>
+        <span class="s-num" id="s-max">—</span>
+      </div>
+      <div class="summary-line">
+        <span class="s-key">剩餘年數</span>
+        <span class="s-num" id="s-rem-yrs">—</span>
+      </div>
+      <div class="summary-line">
+        <span class="s-key">剩餘總天數（含睡眠）</span>
+        <span class="s-num" id="s-total">—</span>
+      </div>
+      <div class="summary-line">
+        <span class="s-key">每日睡眠</span>
+        <span class="s-num" id="s-sleep">—</span>
+      </div>
+      <div class="summary-line">
+        <span class="s-key">睡眠佔去天數</span>
+        <span class="s-num" id="s-sleep-days">—</span>
+      </div>
+      <div class="summary-line">
+        <span class="s-key" style="font-weight:600; color: var(--ink);">剩餘清醒天數</span>
+        <span class="s-num" id="s-awake" style="color: var(--accent);"></span>
+      </div>
+      <div class="summary-line">
+        <span class="s-key">清醒小時數</span>
+        <span class="s-num" id="s-hrs">—</span>
+      </div>
+      <div class="summary-line">
+        <span class="s-key">清醒分鐘數</span>
+        <span class="s-num" id="s-min">—</span>
+      </div>
+    </div>
+
+    <div class="quote-block">
+      <p id="quote-text">「時間是唯一公平的資源，每個人每天都只有 24 小時。」</p>
+      <cite>— 人生時間計算機</cite>
+    </div>
+
+    <button class="share-btn" onclick="shareResult()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+        <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"/>
+      </svg>
+      分享這個結果
+    </button>
+  </section>
+
+  <div class="footer-note" style="margin-top: 3rem;">
+    以今天為計算起點 · 每年以 365.25 天計算 · 製作於 2026
+  </div>
+
+</div>
+
+<!-- Share Overlay -->
+<div class="share-overlay" id="shareOverlay">
+  <img id="shareImg" src="" alt="分享截圖">
+  <div class="share-actions">
+    <button class="share-dl-btn" id="dlBtn" onclick="downloadImg()">下載圖片</button>
+    <button class="share-close-btn" onclick="closeShare()">關閉</button>
+  </div>
+</div>
+
+<script>
+// Slider live update
+document.getElementById('maxAge').addEventListener('input', function() {
+  document.getElementById('maxAgeDisplay').textContent = this.value;
+});
+document.getElementById('sleepHrs').addEventListener('input', function() {
+  document.getElementById('sleepDisplay').textContent = parseFloat(this.value).toFixed(1).replace('.0','');
+});
+
+// Quotes pool
+const quotes = [
+  '「時間是唯一無法儲存的資源。」',
+  '「你醒著的每一刻，都是不可重複的禮物。」',
+  '「珍惜清醒的每一天，因為睡去的時光悄然流逝。」',
+  '「人生的長度由命運決定，但清醒的深度由你選擇。」',
+  '「活著不是消耗時間，而是以清醒的心燃燒時間。」',
+];
+
+function fmt(n) { return Math.round(n).toLocaleString('zh-TW'); }
+
+function calculate() {
+  const y = parseInt(document.getElementById('year').value);
+  const m = parseInt(document.getElementById('month').value);
+  const d = parseInt(document.getElementById('day').value);
+  const maxAge = parseInt(document.getElementById('maxAge').value);
+  const sleepH = parseFloat(document.getElementById('sleepHrs').value);
+
+  if (!y || y < 1900 || y > 2025 || !d || d < 1 || d > 31) {
+    alert('請輸入正確的出生年月日');
+    return;
+  }
+
+  const today = new Date();
+  const birth = new Date(y, m - 1, d);
+  if (birth > today) { alert('出生日期不能晚於今天'); return; }
+
+  const ageMs = today - birth;
+  const ageDays = ageMs / 86400000;
+  const ageYears = ageDays / 365.25;
+
+  const lifeRemYears = maxAge - ageYears;
+  if (lifeRemYears <= 0) { alert('預計壽命需大於目前年齡'); return; }
+
+  const totalDays = lifeRemYears * 365.25;
+  const sleepFrac = sleepH / 24;
+  const awakeDays = totalDays * (1 - sleepFrac);
+  const sleepDays = totalDays * sleepFrac;
+  const awakeHrs = awakeDays * 24;
+  const awakeMins = awakeHrs * 60;
+  const wakePercent = (1 - sleepFrac) * 100;
+  const lifePercent = (ageYears / maxAge) * 100;
+
+  // Fill UI
+  document.getElementById('r-awake-days').textContent = fmt(awakeDays);
+  document.getElementById('r2-awake').textContent = fmt(awakeDays);
+  document.getElementById('r2-total').textContent = fmt(totalDays);
+  document.getElementById('r2-hrs').textContent = fmt(awakeHrs);
+  document.getElementById('r2-sleep').textContent = fmt(sleepDays);
+
+  const wpct = wakePercent.toFixed(1) + '%';
+  const lpct = lifePercent.toFixed(1) + '%';
+  document.getElementById('p-wake-pct').textContent = wpct;
+  document.getElementById('p-life-pct').textContent = lpct;
+  setTimeout(() => {
+    document.getElementById('p-wake-bar').style.width = wpct;
+    document.getElementById('p-life-bar').style.width = lpct;
+  }, 100);
+
+  const ageStr = ageYears.toFixed(1) + ' 歲';
+  document.getElementById('s-age').textContent = ageStr;
+  document.getElementById('s-max').textContent = maxAge + ' 歲';
+  document.getElementById('s-rem-yrs').textContent = lifeRemYears.toFixed(1) + ' 年';
+  document.getElementById('s-total').textContent = fmt(totalDays) + ' 天';
+  document.getElementById('s-sleep').textContent = sleepH + ' 小時';
+  document.getElementById('s-sleep-days').textContent = fmt(sleepDays) + ' 天';
+  document.getElementById('s-awake').textContent = fmt(awakeDays) + ' 天';
+  document.getElementById('s-hrs').textContent = fmt(awakeHrs) + ' 小時';
+  document.getElementById('s-min').textContent = fmt(awakeMins) + ' 分鐘';
+
+  document.getElementById('quote-text').textContent = quotes[Math.floor(Math.random() * quotes.length)];
+
+  const results = document.getElementById('results');
+  results.style.display = 'block';
+  results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// Share
+let shareImgUrl = null;
+
+function shareResult() {
+  const btn = document.querySelector('.share-btn');
+  btn.textContent = '截圖中…';
+  btn.disabled = true;
+
+  html2canvas(document.getElementById('page-content'), {
+    backgroundColor: '#f5f0e8',
+    scale: 2,
+    useCORS: true,
+    logging: false,
+  }).then(canvas => {
+    shareImgUrl = canvas.toDataURL('image/png');
+    document.getElementById('shareImg').src = shareImgUrl;
+    document.getElementById('shareOverlay').classList.add('active');
+    btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="width:16px;height:16px"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"/></svg> 分享這個結果`;
+    btn.disabled = false;
+  }).catch(() => {
+    btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="width:16px;height:16px"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"/></svg> 分享這個結果`;
+    btn.disabled = false;
+    alert('截圖失敗，請再試一次');
+  });
+}
+
+function downloadImg() {
+  if (!shareImgUrl) return;
+  const a = document.createElement('a');
+  a.href = shareImgUrl;
+  a.download = 'life-time-calculator.png';
+  a.click();
+}
+
+function closeShare() {
+  document.getElementById('shareOverlay').classList.remove('active');
+}
+
+document.getElementById('shareOverlay').addEventListener('click', function(e) {
+  if (e.target === this) closeShare();
+});
+
+// Prefill current year as hint
+const nowY = new Date().getFullYear();
+document.getElementById('year').placeholder = nowY - 27;
+</script>
+</body>
+</html>
