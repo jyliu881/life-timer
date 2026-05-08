@@ -795,30 +795,245 @@ function calculate() {
   results.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-// Share
+// Share — draw card on Canvas directly (no html2canvas issues)
 let shareImgUrl = null;
+let _shareData = {};
 
 function shareResult() {
   const btn = document.querySelector('.share-btn');
-  btn.textContent = '截圖中…';
+  btn.textContent = '產生分享圖…';
   btn.disabled = true;
 
-  html2canvas(document.getElementById('page-content'), {
-    backgroundColor: '#f5f0e8',
-    scale: 2,
-    useCORS: true,
-    logging: false,
-  }).then(canvas => {
-    shareImgUrl = canvas.toDataURL('image/png');
-    document.getElementById('shareImg').src = shareImgUrl;
+  // Collect current result values
+  _shareData = {
+    awakeDays: document.getElementById('r2-awake').textContent,
+    totalDays: document.getElementById('r2-total').textContent,
+    awakeHrs:  document.getElementById('r2-hrs').textContent,
+    sleepDays: document.getElementById('r2-sleep').textContent,
+    age:       document.getElementById('s-age').textContent,
+    maxAge:    document.getElementById('s-max').textContent,
+    remYrs:    document.getElementById('s-rem-yrs').textContent,
+    sleepH:    document.getElementById('s-sleep').textContent,
+    awakePct:  document.getElementById('p-wake-pct').textContent,
+    lifePct:   document.getElementById('p-life-pct').textContent,
+    quote:     document.getElementById('quote-text').textContent,
+  };
+
+  drawShareCard(_shareData).then(url => {
+    shareImgUrl = url;
+    document.getElementById('shareImg').src = url;
     document.getElementById('shareOverlay').classList.add('active');
     btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="width:16px;height:16px"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"/></svg> 分享這個結果`;
     btn.disabled = false;
-  }).catch(() => {
-    btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="width:16px;height:16px"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"/></svg> 分享這個結果`;
-    btn.disabled = false;
-    alert('截圖失敗，請再試一次');
   });
+}
+
+function drawShareCard(d) {
+  return new Promise(resolve => {
+    const W = 1080, H = 1920;
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+
+    // Background
+    ctx.fillStyle = '#f5f0e8';
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle ruled lines
+    ctx.strokeStyle = 'rgba(26,20,16,0.04)';
+    ctx.lineWidth = 1;
+    for (let y = 0; y < H; y += 56) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+
+    // Top accent bar
+    ctx.fillStyle = '#1a1410';
+    ctx.fillRect(0, 0, W, 8);
+
+    // Red left accent stripe
+    ctx.fillStyle = '#c0392b';
+    ctx.fillRect(0, 8, 6, H - 8);
+
+    let y = 100;
+
+    // Label
+    ctx.fillStyle = '#a8988a';
+    ctx.font = '28px "DM Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('人生時間計算機', W/2, y);
+    y += 80;
+
+    // Big title
+    ctx.fillStyle = '#1a1410';
+    ctx.font = '700 88px "Noto Serif TC", serif';
+    ctx.fillText('你還剩多少', W/2, y);
+    y += 100;
+    ctx.fillStyle = '#c0392b';
+    ctx.fillText('清醒', W/2, y);
+    y += 100;
+    ctx.fillStyle = '#1a1410';
+    ctx.fillText('的時間？', W/2, y);
+    y += 80;
+
+    // Divider line
+    ctx.strokeStyle = 'rgba(26,20,16,0.15)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(120, y); ctx.lineTo(W-120, y); ctx.stroke();
+    y += 70;
+
+    // Big number
+    ctx.fillStyle = '#1a1410';
+    ctx.font = '300 160px "DM Mono", monospace';
+    ctx.fillText(d.awakeDays, W/2, y);
+    y += 50;
+
+    ctx.fillStyle = '#5c4f42';
+    ctx.font = '34px "Noto Serif TC", serif';
+    ctx.fillText('剩餘清醒等效天數（扣除睡眠）', W/2, y);
+    y += 90;
+
+    // Divider
+    ctx.strokeStyle = 'rgba(26,20,16,0.15)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(120, y); ctx.lineTo(W-120, y); ctx.stroke();
+    y += 70;
+
+    // Stats 2x2 grid
+    function statBox(x, bY, bW, bH, label, value, unit, dark) {
+      ctx.fillStyle = dark ? '#1a1410' : '#ede5d4';
+      roundRect(ctx, x, bY, bW, bH, 4);
+      ctx.fill();
+      ctx.fillStyle = dark ? 'rgba(245,240,232,0.5)' : '#a8988a';
+      ctx.font = '26px "DM Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, x + bW/2, bY + 48);
+      ctx.fillStyle = dark ? '#f5f0e8' : '#1a1410';
+      ctx.font = '500 64px "DM Mono", monospace';
+      ctx.fillText(value, x + bW/2, bY + 130);
+      ctx.fillStyle = dark ? 'rgba(245,240,232,0.6)' : '#5c4f42';
+      ctx.font = '28px "Noto Serif TC", serif';
+      ctx.fillText(unit, x + bW/2, bY + 175);
+    }
+
+    const bW = 460, bH = 210, gap = 20, lx = 80, rx = lx + bW + gap;
+    statBox(lx, y, bW, bH, '清醒天數', d.awakeDays, '天', true);
+    statBox(rx, y, bW, bH, '含睡眠總天數', d.totalDays, '天', false);
+    y += bH + gap;
+    statBox(lx, y, bW, bH, '清醒小時', d.awakeHrs, '小時', false);
+    statBox(rx, y, bW, bH, '睡眠佔去', d.sleepDays, '天', false);
+    y += bH + 60;
+
+    // Progress bars
+    function progBar(label, pct, barColor, barY) {
+      ctx.fillStyle = '#5c4f42';
+      ctx.font = '30px "DM Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(label, 80, barY - 14);
+      ctx.fillStyle = '#5c4f42';
+      ctx.font = '30px "DM Mono", monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(pct, W - 80, barY - 14);
+      ctx.fillStyle = '#d6cbb8';
+      roundRect(ctx, 80, barY, W - 160, 12, 0);
+      ctx.fill();
+      const fillW = Math.max(0, Math.min(1, parseFloat(pct)/100)) * (W - 160);
+      ctx.fillStyle = barColor;
+      roundRect(ctx, 80, barY, fillW, 12, 0);
+      ctx.fill();
+    }
+
+    progBar('清醒時間佔比', d.awakePct, '#1a1410', y);
+    y += 70;
+    progBar('人生已走過', d.lifePct, '#c0392b', y);
+    y += 80;
+
+    // Summary table
+    ctx.strokeStyle = 'rgba(26,20,16,0.12)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(80, y); ctx.lineTo(W-80, y); ctx.stroke();
+    y += 50;
+
+    const rows = [
+      ['目前年齡', d.age],
+      ['預計壽命', d.maxAge],
+      ['剩餘年數', d.remYrs],
+      ['每日睡眠', d.sleepH],
+      ['剩餘清醒天數', d.awakeDays + ' 天'],
+      ['清醒小時數', d.awakeHrs + ' 小時'],
+    ];
+
+    rows.forEach(([k, v], i) => {
+      const ry = y + i * 70;
+      ctx.fillStyle = '#5c4f42';
+      ctx.font = '32px "Noto Serif TC", serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(k, 100, ry);
+      ctx.fillStyle = i === 4 ? '#c0392b' : '#1a1410';
+      ctx.font = '32px "DM Mono", monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(v, W - 100, ry);
+      ctx.strokeStyle = 'rgba(26,20,16,0.08)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(80, ry + 20); ctx.lineTo(W-80, ry + 20); ctx.stroke();
+    });
+
+    y += rows.length * 70 + 60;
+
+    // Quote
+    ctx.fillStyle = '#c0392b';
+    ctx.fillRect(80, y, 6, 90);
+    ctx.fillStyle = '#5c4f42';
+    ctx.font = '300 italic 34px "Noto Serif TC", serif';
+    ctx.textAlign = 'left';
+    wrapText(ctx, d.quote, 110, y + 38, W - 190, 50);
+    y += 130;
+
+    // Footer
+    ctx.strokeStyle = 'rgba(26,20,16,0.12)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(80, y); ctx.lineTo(W-80, y); ctx.stroke();
+    y += 50;
+
+    ctx.fillStyle = '#a8988a';
+    ctx.font = '28px "DM Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('jyliu881.github.io/life-timer', W/2, y);
+    y += 50;
+    ctx.font = '24px "DM Mono", monospace';
+    ctx.fillText('以今天為計算起點 · 每年以 365.25 天計算', W/2, y);
+
+    resolve(cv.toDataURL('image/png'));
+  });
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h);
+  ctx.arcTo(x, y + h, x, y + h - r, r);
+  ctx.lineTo(x, y + r);
+  ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
+}
+
+function wrapText(ctx, text, x, y, maxW, lineH) {
+  const chars = text.split('');
+  let line = '';
+  for (let i = 0; i < chars.length; i++) {
+    const test = line + chars[i];
+    if (ctx.measureText(test).width > maxW && line !== '') {
+      ctx.fillText(line, x, y);
+      line = chars[i];
+      y += lineH;
+    } else {
+      line = test;
+    }
+  }
+  if (line) ctx.fillText(line, x, y);
 }
 
 function downloadImg() {
